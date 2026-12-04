@@ -9,6 +9,8 @@
 #include <boost/interprocess/managed_shared_memory.hpp>
 #include <chrono>
 #include <thread>
+#include<string>
+#include <stdexcept>
 
 namespace Shm{
 
@@ -32,29 +34,30 @@ struct Handle{
 };
 
 template<typename T>
-Handle<T> open(){
-    ipc::shared_memory_object::remove(SHM_NAME);
+Handle<T> open(const std::string& shm_name = SHM_NAME,const std::string& var_name=VAR_NAME){
+    ipc::shared_memory_object::remove(shm_name.c_str());
     Handle<T> handle{
         ipc::managed_shared_memory(
             ipc::create_only,
-            SHM_NAME,sizeof(T) + 4096
+            shm_name.c_str(),sizeof(T) + 4096
         )
     };
-    handle.data = handle.seg.template construct<T>(VAR_NAME)();
+    handle.data = handle.seg.template construct<T>(var_name.c_str())();
     return handle;
 }
-void close(){
-    ipc::shared_memory_object::remove(SHM_NAME);
+inline
+void close(const std::string& shm_name = SHM_NAME){
+    ipc::shared_memory_object::remove(shm_name.c_str());
 }
 
 template<typename T>
-Handle<T> join(int tries = 100,int time_between_atempts_ms=50){
+Handle<T> join(int tries = 100,int time_between_atempts_ms=50,const std::string& shm_name=SHM_NAME,const std::string& var_name=VAR_NAME){
     for(int i = 0 ; i < tries ; i++){
         try{
             Handle<T> handle{ 
-                ipc::managed_shared_memory(ipc::open_only,SHM_NAME)
+                ipc::managed_shared_memory(ipc::open_only,shm_name.c_str())
             };
-            auto found = handle.seg.template find<T>(VAR_NAME);
+            auto found = handle.seg.template find<T>(var_name.c_str());
             if(found.first){
                 handle.data = found.first;
                 return handle;
@@ -63,6 +66,10 @@ Handle<T> join(int tries = 100,int time_between_atempts_ms=50){
         std::this_thread::sleep_for(std::chrono::milliseconds(time_between_atempts_ms));
     }
     throw std::runtime_error("Shm::join : timed out");
+}
+template<typename T>
+Handle<T> join(const std::string& shm_name=SHM_NAME,const std::string& var_name=VAR_NAME){
+    return join<T>(100,50,shm_name,var_name);
 }
 
 }
