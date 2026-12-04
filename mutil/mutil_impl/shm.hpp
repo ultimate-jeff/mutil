@@ -31,6 +31,10 @@ template<typename T>
 struct Handle{
     ipc::managed_shared_memory seg;
     T* data = nullptr;
+
+    bool is_open(){
+        return (data != nullptr);
+    }
 };
 
 template<typename T>
